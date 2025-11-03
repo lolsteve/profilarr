@@ -3,6 +3,7 @@ import logging
 import os
 import yaml
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from .utils import (get_category_directory, load_yaml_file, validate,
                     save_yaml_file, update_yaml_file, get_file_modified_date,
                     test_regex_pattern, test_format_conditions,
@@ -48,36 +49,53 @@ def retrieve_all(category):
                 # Fall back to per-name lookup if needed
                 renames_set = None
             rename_ms_total += (time.perf_counter() - rename_prefetch_start) * 1000.0
-        for file_name in files:
+        def process_file(file_name: str):
             file_path = os.path.join(directory, file_name)
+            local_load_ms = 0.0
+            local_rename_ms = 0.0
+            local_assemble_ms = 0.0
             try:
                 load_start = time.perf_counter()
                 content = load_yaml_file(file_path)
-                load_ms_total += (time.perf_counter() - load_start) * 1000.0
-                # Add metadata for custom formats
+                local_load_ms += (time.perf_counter() - load_start) * 1000.0
+
                 if category == 'custom_format':
                     rename_start = time.perf_counter()
                     if renames_set is not None:
                         include_in_rename = content['name'] in renames_set
                     else:
                         include_in_rename = is_format_in_renames(content['name'])
-                    rename_ms_total += (time.perf_counter() - rename_start) * 1000.0
+                    local_rename_ms += (time.perf_counter() - rename_start) * 1000.0
                     content['metadata'] = {
                         'includeInRename': include_in_rename
                     }
+
                 assemble_start = time.perf_counter()
-                result.append({
+                item = {
                     "file_name": file_name,
                     "content": content,
                     "modified_date": get_file_modified_date(file_path)
-                })
-                assemble_ms_total += (time.perf_counter() - assemble_start) * 1000.0
-            except yaml.YAMLError:
-                errors += 1
-                result.append({
+                }
+                local_assemble_ms += (time.perf_counter() - assemble_start) * 1000.0
+                return (item, None, local_load_ms, local_rename_ms, local_assemble_ms)
+            except yaml.YAMLError as e:
+                return ({
                     "file_name": file_name,
                     "error": "Failed to parse YAML"
-                })
+                }, e, local_load_ms, local_rename_ms, local_assemble_ms)
+
+        max_workers = min(32, (os.cpu_count() or 8) * 5, len(files)) or 1
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            futures = {executor.submit(process_file, fn): fn for fn in files}
+            for future in as_completed(futures):
+                item, err, l_ms, r_ms, a_ms = future.result()
+                if err is not None:
+                    errors += 1
+                else:
+                    result.append(item)
+                load_ms_total += l_ms
+                rename_ms_total += r_ms
+                assemble_ms_total += a_ms
 
         total_ms = (time.perf_counter() - total_start) * 1000.0
         logger.info(

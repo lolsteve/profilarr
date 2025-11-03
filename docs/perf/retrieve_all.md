@@ -10,5 +10,7 @@ This file tracks measured timings for the `retrieve_all` endpoint. Times are in 
 | prefetch renames (get_all_formats_in_renames) | custom_format | 221 | 0 | 36.69 | 2056.33 | 17.18 | 53.58 | 2170.47 |
 | YAML C loaders | profile | 11 | 0 | 0.03 | 46.39 | 0.00 | 0.32 | 46.85 |
 | YAML C loaders | custom_format | 221 | 0 | 0.19 | 251.67 | 9.49 | 6.78 | 278.04 |
+| parallelize file processing | profile | 11 | 0 | 0.03 | 149.62 | 0.00 | 17.60 | 46.39 |
+| parallelize file processing | custom_format | 221 | 0 | 10.33 | 3497.00 | 0.47 | 553.02 | 266.13 |
 
 
