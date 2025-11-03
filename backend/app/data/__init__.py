@@ -2,6 +2,7 @@ from flask import Blueprint, request, jsonify
 import logging
 import os
 import yaml
+import time
 from .utils import (get_category_directory, load_yaml_file, validate,
                     save_yaml_file, update_yaml_file, get_file_modified_date,
                     test_regex_pattern, test_format_conditions,
@@ -16,33 +17,46 @@ bp = Blueprint('data', __name__)
 @bp.route('/<string:category>', methods=['GET'])
 def retrieve_all(category):
     try:
+        total_start = time.perf_counter()
+
         directory = get_category_directory(category)
+
+        list_start = time.perf_counter()
         files = [f for f in os.listdir(directory) if f.endswith('.yml')]
+        list_ms = (time.perf_counter() - list_start) * 1000.0
         logger.debug(f"Found {len(files)} files in {category}")
 
         if not files:
+            logger.info(
+                f"retrieve_all[{category}] files=0 errors=0 list_ms={list_ms:.2f} total_ms={(time.perf_counter()-total_start)*1000.0:.2f}")
             return jsonify([]), 200
 
         result = []
         errors = 0
+        load_ms_total = 0.0
+        rename_ms_total = 0.0
+        assemble_ms_total = 0.0
         for file_name in files:
             file_path = os.path.join(directory, file_name)
             try:
+                load_start = time.perf_counter()
                 content = load_yaml_file(file_path)
+                load_ms_total += (time.perf_counter() - load_start) * 1000.0
                 # Add metadata for custom formats
                 if category == 'custom_format':
+                    rename_start = time.perf_counter()
+                    include_in_rename = is_format_in_renames(content['name'])
+                    rename_ms_total += (time.perf_counter() - rename_start) * 1000.0
                     content['metadata'] = {
-                        'includeInRename':
-                        is_format_in_renames(content['name'])
+                        'includeInRename': include_in_rename
                     }
+                assemble_start = time.perf_counter()
                 result.append({
-                    "file_name":
-                    file_name,
-                    "content":
-                    content,
-                    "modified_date":
-                    get_file_modified_date(file_path)
+                    "file_name": file_name,
+                    "content": content,
+                    "modified_date": get_file_modified_date(file_path)
                 })
+                assemble_ms_total += (time.perf_counter() - assemble_start) * 1000.0
             except yaml.YAMLError:
                 errors += 1
                 result.append({
@@ -50,8 +64,11 @@ def retrieve_all(category):
                     "error": "Failed to parse YAML"
                 })
 
+        total_ms = (time.perf_counter() - total_start) * 1000.0
         logger.info(
-            f"Processed {len(files)} {category} files ({errors} errors)")
+            f"retrieve_all[{category}] timings(ms): list={list_ms:.2f} load_total={load_ms_total:.2f} rename_total={rename_ms_total:.2f} assemble_total={assemble_ms_total:.2f} total={total_ms:.2f}")
+        logger.info(
+            f"Processed {len(files)} {category} files ({errors} errors) in {total_ms:.2f} ms")
         return jsonify(result), 200
 
     except ValueError as ve:
