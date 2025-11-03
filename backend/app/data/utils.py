@@ -101,8 +101,18 @@ def load_yaml_file(file_path: str) -> Dict[str, Any]:
         raise FileNotFoundError(f"File not found: {file_path}")
 
     try:
+        # Try faster C-based loaders first, fallback to pure Python
+        loader = None
+        try:
+            loader = yaml.CSafeLoader
+        except AttributeError:
+            try:
+                loader = yaml.CLoader
+            except AttributeError:
+                loader = yaml.SafeLoader
+        
         with open(file_path, 'r') as f:
-            content = yaml.safe_load(f)
+            content = yaml.load(f, Loader=loader)
             return content
 
     except yaml.YAMLError as e:
