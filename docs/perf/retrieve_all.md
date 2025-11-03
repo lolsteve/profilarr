@@ -6,5 +6,7 @@ This file tracks measured timings for the `retrieve_all` endpoint. Times are in 
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | baseline (instrumentation only) | profile | 11 | 0 | 0.03 | 470.17 | 0.00 | 0.35 | 470.69 |
 | baseline (instrumentation only) | custom_format | 221 | 0 | 76.00 | 1942.09 | 211.84 | 5.04 | 2236.76 |
+| prefetch renames (get_all_formats_in_renames) | profile | 11 | 0 | 0.64 | 546.88 | 0.00 | 16.10 | 563.84 |
+| prefetch renames (get_all_formats_in_renames) | custom_format | 221 | 0 | 36.69 | 2056.33 | 17.18 | 53.58 | 2170.47 |
 
 

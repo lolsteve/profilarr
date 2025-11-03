@@ -7,7 +7,8 @@ from .utils import (get_category_directory, load_yaml_file, validate,
                     save_yaml_file, update_yaml_file, get_file_modified_date,
                     test_regex_pattern, test_format_conditions,
                     check_delete_constraints, filename_to_display)
-from ..db import add_format_to_renames, remove_format_from_renames, is_format_in_renames
+from ..db import (add_format_to_renames, remove_format_from_renames,
+                  is_format_in_renames, get_all_formats_in_renames)
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
@@ -36,6 +37,17 @@ def retrieve_all(category):
         load_ms_total = 0.0
         rename_ms_total = 0.0
         assemble_ms_total = 0.0
+
+        # Prefetch rename set once for custom_format
+        renames_set = None
+        if category == 'custom_format':
+            rename_prefetch_start = time.perf_counter()
+            try:
+                renames_set = get_all_formats_in_renames()
+            except Exception:
+                # Fall back to per-name lookup if needed
+                renames_set = None
+            rename_ms_total += (time.perf_counter() - rename_prefetch_start) * 1000.0
         for file_name in files:
             file_path = os.path.join(directory, file_name)
             try:
@@ -45,7 +57,10 @@ def retrieve_all(category):
                 # Add metadata for custom formats
                 if category == 'custom_format':
                     rename_start = time.perf_counter()
-                    include_in_rename = is_format_in_renames(content['name'])
+                    if renames_set is not None:
+                        include_in_rename = content['name'] in renames_set
+                    else:
+                        include_in_rename = is_format_in_renames(content['name'])
                     rename_ms_total += (time.perf_counter() - rename_start) * 1000.0
                     content['metadata'] = {
                         'includeInRename': include_in_rename

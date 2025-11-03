@@ -31,3 +31,10 @@ def is_format_in_renames(format_name: str) -> bool:
             'SELECT 1 FROM format_renames WHERE format_name = ?',
             (format_name, )).fetchone()
         return bool(result)
+
+
+def get_all_formats_in_renames() -> set[str]:
+    """Return a set of all format names present in the renames table."""
+    with get_db() as conn:
+        rows = conn.execute('SELECT format_name FROM format_renames').fetchall()
+        return {row[0] for row in rows if row and row[0] is not None}
