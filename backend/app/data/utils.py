@@ -2,6 +2,7 @@ import os
 import yaml
 import shutil
 import logging
+import threading
 from datetime import datetime
 from typing import Dict, List, Any, Tuple, Union
 import git
@@ -13,6 +14,10 @@ logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
 from ..config.config import config
+
+# Module-level cache for YAML files: path -> (mtime, content)
+_yaml_cache: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+_yaml_cache_lock = threading.Lock()
 
 # Directory constants
 REPO_PATH = config.DB_DIR
@@ -100,6 +105,20 @@ def load_yaml_file(file_path: str) -> Dict[str, Any]:
         logger.error(f"File not found: {file_path}")
         raise FileNotFoundError(f"File not found: {file_path}")
 
+    # Get current file mtime
+    try:
+        current_mtime = os.path.getmtime(file_path)
+    except OSError:
+        current_mtime = None
+
+    # Check cache with lock
+    with _yaml_cache_lock:
+        if current_mtime is not None and file_path in _yaml_cache:
+            cached_mtime, cached_content = _yaml_cache[file_path]
+            if cached_mtime == current_mtime:
+                return cached_content
+
+    # Cache miss or file changed - load file
     try:
         # Try faster C-based loaders first, fallback to pure Python
         loader = None
@@ -113,7 +132,13 @@ def load_yaml_file(file_path: str) -> Dict[str, Any]:
         
         with open(file_path, 'r') as f:
             content = yaml.load(f, Loader=loader)
-            return content
+            
+        # Update cache with lock
+        if current_mtime is not None:
+            with _yaml_cache_lock:
+                _yaml_cache[file_path] = (current_mtime, content)
+        
+        return content
 
     except yaml.YAMLError as e:
         logger.error(f"Error parsing YAML file {file_path}: {e}")

@@ -12,5 +12,9 @@ This file tracks measured timings for the `retrieve_all` endpoint. Times are in 
 | YAML C loaders | custom_format | 221 | 0 | 0.19 | 251.67 | 9.49 | 6.78 | 278.04 |
 | parallelize file processing | profile | 11 | 0 | 0.03 | 149.62 | 0.00 | 17.60 | 46.39 |
 | parallelize file processing | custom_format | 221 | 0 | 10.33 | 3497.00 | 0.47 | 553.02 | 266.13 |
+| mtime cache | profile | 11 | 0 | 0.04 | 201.61 | 0.00 | 1.09 | 54.18 |
+| mtime cache | custom_format | 221 | 0 | 1.25 | 3803.59 | 14.93 | 407.73 | 299.45 |
+| mtime cache (cache hit) | profile | 11 | 0 | 0.04 | 1.12 | 0.00 | 0.12 | 1.94 |
+| mtime cache (cache hit) | custom_format | 221 | 0 | 0.39 | 120.81 | 1.29 | 54.51 | 23.65 |
 
 
